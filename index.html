@@ -1,6 +1,15 @@
 <!doctype html><html lang="fr"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>byNativ · Bilan post-voyage 2026</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#123e40;background:#f6f6ef;font:16px/1.5 system-ui}main,nav{width:min(1140px,93%);margin:auto}nav,.flex{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}nav{padding:21px 0;font-size:14px}strong{font-size:26px;letter-spacing:-1.6px}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}nav a:last-child,button{background:#123e40;color:white;padding:11px 18px;border-radius:30px}header{position:relative;overflow:hidden;border-radius:24px;background:#103f42;color:white;padding:50px 5% 66px}svg{position:absolute;height:100%;right:0;bottom:0}header div{position:relative}small{font:bold 12px system-ui;letter-spacing:2px;text-transform:uppercase;color:#15756c}header small{color:#ffcb88}h1,h2{font:normal clamp(40px,5vw,74px)/1.07 Georgia;letter-spacing:-.045em;margin:15px 0}h2{font-size:34px}p{margin:10px 0;color:#4c6464}header p{color:#daeeea}.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:20px 0}.stats{grid-template-columns:repeat(4,1fr);margin:-36px 3% 30px;position:relative;gap:0;box-shadow:0 10px 24px #123e4010}section,.stats{background:white;border-radius:20px;border:1px solid #e4e6dd;padding:28px}.stats div{padding:0 20px;border-left:1px solid #ddd}.stats div:first-child{border:0}b{display:block;font:normal clamp(30px,3vw,46px) Georgia;letter-spacing:-1px;margin:8px 0}span,footer{font-size:14px;color:#597170}i{display:block;background:#edf1ed;border-radius:10px;height:13px;margin:9px 0 18px;overflow:hidden}i:before{content:'';display:block;width:var(--v);background:var(--c,#18877a);height:100%;border-radius:10px}summary{cursor:pointer;color:#116c64;font-weight:600;margin-top:18px}input,select{padding:12px;border:1px solid #ccc;border-radius:10px;background:white;color:inherit;font:inherit;max-width:100%}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;padding:13px 10px;border-bottom:1px solid #eee;white-space:nowrap}td:first-child,th:first-child{text-align:left}th{font-size:13px;background:#f3f6f3}tr:hover{background:#faf9ef}.red{color:#b3441e;font-weight:bold}footer{padding:32px 0}footer a{text-decoration:underline}section{min-width:0} @media(max-width:900px){svg{right:-135px}.stats{grid-template-columns:1fr 1fr;gap:20px}.stats div{border:0;padding:0}.grid:not(.stats){grid-template-columns:1fr}}@media(max-width:680px){svg{height:170px;right:-20px}header{padding:28px 20px 172px}nav a:nth-child(2){display:none}section,.stats{padding:18px}.stats{margin:-18px 2% 20px;font-size:14px}h2{font-size:29px}span{font-size:12px}}
+
+th{padding:0}
+th button{background:transparent;color:inherit;font:inherit;border:0;border-radius:4px;padding:14px 10px;cursor:pointer;width:100%;text-align:inherit}
+th button:hover,th[aria-sort]{background:#dcece6;color:#105d55}
+th button::after{content:" ↕";color:#54756f}
+th[aria-sort=ascending] button::after{content:" ↑"}
+th[aria-sort=descending] button::after{content:" ↓"}
+td a{color:#106b64;text-decoration:underline;text-underline-offset:3px}
+td a::after{content:" ↗";display:inline-block;margin-left:6px}
 </style>
 <nav><strong>byNativ</strong><a href="#analyse">Analyse</a><a href="#details">Formulaires</a><a id="csv" download="post-voyage-2026.csv">↓ Export CSV</a></nav>
 <main><header>
@@ -28,6 +37,55 @@ const data="﻿Formulaire 2026 au 17 décembre;ID Typeform;Démarrages disponibl
 const $=s=>document.querySelector(s),norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 $('#csv').href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
 const rows=data.trim().split('\n').slice(1).map(l=>l.trim().split(';')).sort((a,b)=>b[8]-a[8]);
-function render(){const f=$('select').selectedIndex,results=rows.filter(r=>norm(r[0]).includes(norm($('input').value))&&(!f||(f===1?+r[8]>0:+r[2]===0)));$('#count').textContent=results.length+' / '+rows.length+' formulaires';$('tbody').replaceChildren();for(const r of results){let tr=$('tbody').insertRow();for(let j of [0,2,3,4,7,8]){let c=tr.insertCell();c.textContent=j===0?r[j].replace(/^.*? - /,''):r[j]||'—';if(j===8&&+r[j])c.className='red'}}}
+const columns=[0,2,3,4,7,8];
+const headers=Array.from(document.querySelectorAll('thead th'));
+const label=r=>r[0].replace(/^.*? - /,'');
+let sortKey=8, direction=-1;
+headers.forEach((th,index)=>{
+  const button=document.createElement('button');
+  button.textContent=th.textContent;
+  button.addEventListener('click',()=>{
+    const key=columns[index];
+    direction=key===sortKey ? -direction : key===0 ? 1 : -1;
+    sortKey=key;
+    render();
+  });
+  th.replaceChildren(button);
+});
+function compare(a,b){
+  if(sortKey===0)return direction*label(a).localeCompare(label(b),'fr',{sensitivity:'base'});
+  if(sortKey===4){
+    if(!+a[2]||!+b[2])return Number(!+a[2])-Number(!+b[2]);
+    return direction*(a[3]/a[2]-b[3]/b[2]);
+  }
+  return direction*(a[sortKey]-b[sortKey]);
+}
+function render(){
+  headers.forEach((th,i)=>{
+    if(columns[i]===sortKey)th.setAttribute('aria-sort',direction===1?'ascending':'descending');
+    else th.removeAttribute('aria-sort');
+  });
+  const f=$('select').selectedIndex, query=norm($('input').value);
+  const results=rows.filter(r=>norm(r[0]).includes(query)&&(!f||(f===1?+r[8]>0:+r[2]===0))).sort(compare);
+  $('#count').textContent=results.length+' / '+rows.length+' formulaires';
+  $('tbody').replaceChildren();
+  $('table').parentElement.scrollTop=0;
+  for(const r of results){
+    const tr=$('tbody').insertRow();
+    for(const j of columns){
+      const c=tr.insertCell();
+      if(j===0){
+        const link=document.createElement('a');
+        link.href='https://survey.typeform.com/to/'+encodeURIComponent(r[1]);
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.textContent=label(r);
+        link.title='Ouvrir le questionnaire dans un nouvel onglet';
+        c.append(link);
+      }else c.textContent=r[j]||'—';
+      if(j===8&&+r[j])c.className='red';
+    }
+  }
+}
 $('input').oninput=$('select').onchange=render;render()
 </script></html>
